@@ -1,5 +1,7 @@
 # Feelime ML
 
+简体中文 | [English](README.en.md)
+
 面向离线优先 Android 输入法 [Feelime](https://github.com/feelime/feelime) 的端侧轻量化模型训练管线与 Android ONNX 集成方案。
 
 所有模型均围绕 Feelime 默认词库（`rime-frost` / `luna_pinyin.table.txt`）与现有 `onnxruntime-android:1.27.0` 依赖设计，**可完全利用 Google Colab 免费或 Google One 订阅自带 GPU 额度（如 T4 / L4 / A100）完成训练，无需额外付费**。
