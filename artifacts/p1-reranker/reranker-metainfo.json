@@ -1,0 +1,26 @@
+{
+  "id": "pinyin-reranker-tiny-zh",
+  "role": "pinyin-reranker",
+  "version": "2026-12-27-v1",
+  "title": "拼音/双拼上下文智能重排（轻量版）",
+  "bundled": false,
+  "files": [
+    {
+      "path": "reranker/reranker.int8.onnx",
+      "downloadPath": "reranker.int8.onnx",
+      "sha256": "6cc23ca4ba04a8efd66d3a9dac2757bacd826981bae70d127f65914619e1212f",
+      "bytes": 11281879
+    },
+    {
+      "path": "reranker/vocab.txt",
+      "downloadPath": "vocab.txt",
+      "sha256": "718022b8bc59159367f518b2bd82630e19dfcc52dd4235ae7e364d521b70cb3e",
+      "bytes": 32602
+    }
+  ],
+  "sources": {
+    "gitee": "https://gitee.com/feelime/distribution/releases/download/pinyin-reranker/",
+    "github": "https://github.com/feelime/distribution/releases/download/pinyin-reranker/",
+    "ghproxy": "https://gh-proxy.com/https://github.com/feelime/distribution/releases/download/pinyin-reranker/"
+  }
+}

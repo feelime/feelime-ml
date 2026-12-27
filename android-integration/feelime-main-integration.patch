@@ -1,0 +1,203 @@
+diff --git a/app/src/main/java/com/feelime/ime/EngineFactory.kt b/app/src/main/java/com/feelime/ime/EngineFactory.kt
+index df0053d..69c99f0 100644
+--- a/app/src/main/java/com/feelime/ime/EngineFactory.kt
++++ b/app/src/main/java/com/feelime/ime/EngineFactory.kt
+@@ -8,6 +8,7 @@ import com.feelime.ime.engine.HunspellTextEngine
+ import com.feelime.ime.engine.InputMode
+ import com.feelime.ime.engine.KeyboardCatalog
+ import com.feelime.ime.engine.MozcTextEngine
++import com.feelime.ime.engine.OnnxCandidateReranker
+ import com.feelime.ime.engine.RimeTextEngine
+ import com.feelime.ime.engine.TextEngine
+ 
+@@ -22,7 +23,12 @@ object EngineFactory {
+      * 外挂键盘必须解析出本次会话实际使用的 schema；解析失败直接抛错，由
+      * 上层保留上一块可用键盘——不能键面显示分组键、引擎却静默用内置 schema。
+      */
+-    fun create(context: Context, mode: InputMode, keyboardId: String? = null): TextEngine {
++    fun create(
++        context: Context,
++        mode: InputMode,
++        keyboardId: String? = null,
++        contextProvider: () -> String = { "" },
++    ): TextEngine {
+         if (KeyboardCatalog.isAddonId(keyboardId)) {
+             val resolved = KeyboardCatalog.resolve(
+                 context, keyboardId!!, DoublePinyinScheme.resolve(context),
+@@ -43,6 +49,8 @@ object EngineFactory {
+                 resolved.addon?.let {
+                     com.feelime.ime.engine.DeclarativeKeyboard.pickPrefix(it)
+                 },
++                reranker = OnnxCandidateReranker.shared(context),
++                contextProvider = contextProvider,
+             )
+         }
+         return when (mode) {
+@@ -53,19 +61,27 @@ object EngineFactory {
+                 context,
+                 com.feelime.ime.engine.EngineDataStore.fuzzySchemaId(context)
+                     ?: FuzzyPinyin.STRICT_SCHEMA_ID,
++                reranker = OnnxCandidateReranker.shared(context),
++                contextProvider = contextProvider,
+             )
+             InputMode.DOUBLE_PINYIN -> RimeTextEngine(
+                 context, DoublePinyinScheme.schemaId(context),
++                reranker = OnnxCandidateReranker.shared(context),
++                contextProvider = contextProvider,
+             )
+             // T9 九宫格：数字键面（schema 侧 xlit 把音节表映射成数字串）。
+             InputMode.T9 -> RimeTextEngine(
+                 context,
+                 com.feelime.ime.engine.EngineDataStore.t9FuzzySchemaId(context)
+                     ?: com.feelime.ime.engine.FuzzyPinyin.T9_STRICT_SCHEMA_ID,
++                reranker = OnnxCandidateReranker.shared(context),
++                contextProvider = contextProvider,
+             )
+             InputMode.STROKE -> RimeTextEngine(context, "feelime_stroke")
+             InputMode.FLYPY -> RimeTextEngine(
+                 context, com.feelime.ime.engine.BaseDictFiles.FLYPY_SCHEMA,
++                reranker = OnnxCandidateReranker.shared(context),
++                contextProvider = contextProvider,
+             )
+             InputMode.FRENCH -> HunspellTextEngine(context, "fr", "bonjour")
+             InputMode.RUSSIAN -> HunspellTextEngine(context, "ru_RU", "ёлка")
+diff --git a/app/src/main/java/com/feelime/ime/FeelimeService.kt b/app/src/main/java/com/feelime/ime/FeelimeService.kt
+index df72a43..578e276 100644
+--- a/app/src/main/java/com/feelime/ime/FeelimeService.kt
++++ b/app/src/main/java/com/feelime/ime/FeelimeService.kt
+@@ -1276,7 +1276,17 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, InkEngineListen
+                 // 诊断埋点（issue #12）：会话生命周期起点，与 startEngine/
+                 // engineReady 对账（快速切换后 schema 绑定错位的排查）。
+                 Diagnostics.log("engine", "factory mode=${mode.wireName} kb=$keyboardId")
+-                EngineFactory.create(applicationContext, mode, keyboardId)
++                EngineFactory.create(applicationContext, mode, keyboardId) {
++                    runCatching {
++                        currentInputConnection
++                            ?.getTextBeforeCursor(
++                                com.feelime.ime.engine.RerankerVocab.MAX_PREFIX_CHARS,
++                                0,
++                            )
++                            ?.toString()
++                            .orEmpty()
++                    }.getOrDefault("")
++                }
+             },
+             asrGuard = { stopVoice(discardResults = true) },
+             mainPoster = { block -> main.post(block) },
+diff --git a/app/src/main/java/com/feelime/ime/TranscriptPostProcessor.kt b/app/src/main/java/com/feelime/ime/TranscriptPostProcessor.kt
+index bf84949..d5a0269 100644
+--- a/app/src/main/java/com/feelime/ime/TranscriptPostProcessor.kt
++++ b/app/src/main/java/com/feelime/ime/TranscriptPostProcessor.kt
+@@ -19,6 +19,7 @@ class TranscriptPostProcessor(
+     source: ModelSource? = (modelStore ?: ModelStore(context)).sourceFor("punctuation"),
+ ) {
+     private val appContext = context.applicationContext
++    private val asrCorrector = OnnxAsrCorrector(appContext)
+     // Model source precedence (design §12.3): assets win, else the verified filesDir download;
+     // with neither, punctuation degrades to no-op instead of feeding sherpa
+     // a missing file (sherpa exit(-1)s the process on those).
+@@ -49,6 +50,8 @@ class TranscriptPostProcessor(
+     fun final(text: String, punctuated: Boolean = false, keepCase: Boolean = false): String {
+         val normalized = if (keepCase) text.trim() else partial(text)
+         if (normalized.isBlank()) return ""
++        // 可选句尾同音字纠错（模型未落地时为 no-op，零开销）。
++        val corrected = if (asrCorrector.isAvailable) asrCorrector.correct(normalized) else normalized
+         // 数字 ITN（#78）在标点恢复之前：识别原文里数字段以词界/句尾收束，
+         // 标点模型插逗号后句尾裸段规则（「一共十二」）会失配；模型对含
+         // 阿拉伯数字的输入同样在域内。关闭开关则原文进标点模型。
+@@ -60,8 +63,8 @@ class TranscriptPostProcessor(
+                 ItnClassifier.load(appContext)
+                 ChineseNumberItn.classifier = ItnClassifier
+             }
+-            ChineseNumberItn.apply(normalized)
+-        } else normalized
++            ChineseNumberItn.apply(corrected)
++        } else corrected
+         val restored = if (punctuated) converted else EnglishTextNormalizer.normalizeDigitPunctSpacing(
+             punctuation?.addPunctuation(converted)?.trim().orEmpty().ifBlank { converted },
+             converted,
+@@ -76,6 +79,7 @@ class TranscriptPostProcessor(
+ 
+     fun release() {
+         punctuation?.release()
++        asrCorrector.release()
+     }
+ 
+     private companion object {
+diff --git a/app/src/main/java/com/feelime/ime/engine/RimeTextEngine.kt b/app/src/main/java/com/feelime/ime/engine/RimeTextEngine.kt
+index 865aa19..8093039 100644
+--- a/app/src/main/java/com/feelime/ime/engine/RimeTextEngine.kt
++++ b/app/src/main/java/com/feelime/ime/engine/RimeTextEngine.kt
+@@ -17,6 +17,10 @@ class RimeTextEngine(
+      *  preedit 会带回这个前缀；它只服务于引擎消歧，任何对外文本（宿主
+      *  编辑器镜像、回车提交、键盘显示）都必须先剥掉。 */
+     private val pickPrefix: String? = null,
++    /** 可选端侧轻量 ONNX 候选重排器（模型缺失时为 no-op，零侵入）。 */
++    private val reranker: CandidateReranker? = null,
++    /** 已上屏前文提供者（用于上下文重排；缺省为空串）。 */
++    private val contextProvider: () -> String = { "" },
+ ) : NativeTextEngine() {
+     private val appContext = context.applicationContext
+     private var session = 0L
+@@ -102,6 +106,24 @@ class RimeTextEngine(
+                     "engine", "rimeSlow op=Key ms=$ms raw=${lastState.composing.replace(" ", "").length}")
+             }
+             is EngineCommand.Space -> synchronized(gate) {
++                val promotedId = topRerankedCandidateId
++                val promotedAbs = promotedId?.let { shownCandidates[it] }
++                if (promotedId != null && promotedAbs != null &&
++                    lastState.composing.isNotEmpty() && candidateStillAt(promotedId) &&
++                    NativeSmoke.rimeSelectCandidateAbsolute(session, promotedAbs)
++                ) {
++                    viewPage = 0
++                    var committed = commitHarvest()
++                    var state = parseState()
++                    if (committed == null && state.composing.isEmpty()) {
++                        NativeSmoke.rimeProcessKey(session, ENTER, 0)
++                        committed = commitHarvest()
++                        state = parseState()
++                    }
++                    lastState = state
++                    emit(event(Phase.READY, if (committed != null) state.copy(commit = committed) else state))
++                    return@synchronized
++                }
+                 NativeSmoke.rimeProcessKey(session, SPACE, 0)
+                 val committed = commitHarvest()
+                 viewPage = 0
+@@ -341,6 +363,8 @@ class RimeTextEngine(
+     private val shownTexts = HashMap<String, String>()
+     private var lastPageSize = 5
+     private var shownPreedit: String? = null
++    /** 第 0 页被重排且首位候选与 librime 原首位不同时，记录新首位 id 供 Space 精确提交。 */
++    private var topRerankedCandidateId: String? = null
+ 
+     /** 选/删前回验：该 id 的候选文本仍在其记录的绝对下标上。 */
+     private fun candidateStillAt(candidateId: String): Boolean {
+@@ -431,7 +455,7 @@ class RimeTextEngine(
+             shownTexts.clear()
+             shownPreedit = preedit
+         }
+-        val candidates = json.optString("candidates").lineSequence()
++        val rawCandidates = json.optString("candidates").lineSequence()
+             .mapIndexed { index, value ->
+                 // null 文本占位（bridge 保留下标对齐）在 Kotlin 侧跳过渲染，
+                 // 但绝对下标仍按行号推进——寻址不漂移。
+@@ -445,6 +469,18 @@ class RimeTextEngine(
+             }
+             .filter { it.text.isNotEmpty() }
+             .toList()
++        val candidates = if (viewPageNo == 0 && rawCandidates.size >= 2 && reranker?.isAvailable == true) {
++            val reranked = reranker.rerank(contextProvider(), rawCandidates)
++            topRerankedCandidateId = if (reranked.isNotEmpty() && reranked.first().id != rawCandidates.first().id) {
++                reranked.first().id
++            } else {
++                null
++            }
++            reranked
++        } else {
++            if (viewPageNo == 0) topRerankedCandidateId = null
++            rawCandidates
++        }
+         return EngineState(
+             composing = preedit,
+             rawInput = preedit,
