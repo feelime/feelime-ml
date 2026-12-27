@@ -1,0 +1,21 @@
+{
+  "id": "asr-corrector-minirbt-zh",
+  "role": "asr-corrector",
+  "version": "2026-12-27-v1",
+  "title": "语音句尾同音字纠错（MiniRBT-h256 INT8）",
+  "bundled": false,
+  "files": [
+    {
+      "path": "asr-corrector/asr-corrector.int8.onnx",
+      "downloadPath": "asr-corrector.int8.onnx",
+      "sha256": "a76ce124a6fc31b901db008dabc3fef982e69786d27af418219be4f3bd54841e",
+      "bytes": 27905266
+    },
+    {
+      "path": "asr-corrector/vocab.txt",
+      "downloadPath": "vocab.txt",
+      "sha256": "c3b2f09ab5f5dc1e2601def502e817adfc0def7498538799bf653e310d14e6bb",
+      "bytes": 109539
+    }
+  ]
+}

@@ -33,6 +33,7 @@ class CscDataset(Dataset):
     def __init__(self, path: Path, tokenizer, max_len: int = 64):
         self.rows = [json.loads(l) for l in open(path, encoding="utf-8")]
         self.tok = tokenizer
+        self.vocab = tokenizer.get_vocab()
         self.max_len = max_len
 
     def __len__(self) -> int:
@@ -43,11 +44,11 @@ class CscDataset(Dataset):
         src, tgt = row["src"], row["tgt"]
         # 严格逐字编码，确保与端侧单字下标对齐
         src_ids = [self.tok.cls_token_id] + [
-            self.tok.convert_tokens_to_ids(ch) if ch in self.tok.vocab else self.tok.unk_token_id
+            self.vocab.get(ch, self.tok.unk_token_id)
             for ch in src[: self.max_len - 2]
         ] + [self.tok.sep_token_id]
         tgt_ids = [self.tok.cls_token_id] + [
-            self.tok.convert_tokens_to_ids(ch) if ch in self.tok.vocab else self.tok.unk_token_id
+            self.vocab.get(ch, self.tok.unk_token_id)
             for ch in tgt[: self.max_len - 2]
         ] + [self.tok.sep_token_id]
         return src_ids, tgt_ids
@@ -139,7 +140,11 @@ def main() -> None:
         print(f"[ASR-CSC] ep={ep} val_loss={val_loss / max(1, len(val_loader)):.4f}")
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    tokenizer.save_vocabulary(str(args.out_dir))
+    id2tok = [None] * len(tokenizer)
+    for tok, idx in tokenizer.get_vocab().items():
+        if 0 <= idx < len(id2tok):
+            id2tok[idx] = tok
+    (args.out_dir / "vocab.txt").write_text("\n".join(t or "[UNK]" for t in id2tok) + "\n", encoding="utf-8")
     fp32_path = args.out_dir / "asr-corrector.fp32.onnx"
     int8_path = args.out_dir / "asr-corrector.int8.onnx"
     vocab_path = args.out_dir / "vocab.txt"
