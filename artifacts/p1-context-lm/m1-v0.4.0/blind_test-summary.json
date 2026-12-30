@@ -1,0 +1,39 @@
+{
+  "input": "blind_test_sub.jsonl",
+  "output": "blind_test.jsonl",
+  "fpy_sha256": "e771be5b71d37894ea84675bb043da62f8f388c07c44ccca66a61e024e0a5819",
+  "max_candidates": 24,
+  "full_consume_only": true,
+  "total_records": 1500,
+  "elapsed_ms": 23821.16,
+  "avg_query_ms": 15.881,
+  "by_layout": {
+    "full_pinyin": {
+      "total": 500,
+      "top1_ok": 137,
+      "in_pool": 55,
+      "oop": 308,
+      "top1_rate": 0.274,
+      "top5_rate": 0.328,
+      "pool_coverage": 0.384
+    },
+    "t9": {
+      "total": 500,
+      "top1_ok": 105,
+      "in_pool": 56,
+      "oop": 339,
+      "top1_rate": 0.21,
+      "top5_rate": 0.268,
+      "pool_coverage": 0.322
+    },
+    "ziranma_shuangpin": {
+      "total": 500,
+      "top1_ok": 137,
+      "in_pool": 55,
+      "oop": 308,
+      "top1_rate": 0.274,
+      "top5_rate": 0.328,
+      "pool_coverage": 0.384
+    }
+  }
+}

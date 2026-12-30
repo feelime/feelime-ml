@@ -1,0 +1,46 @@
+{
+  "model": "hfl/chinese-electra-180g-small-discriminator",
+  "max_candidates": 24,
+  "freq_weight": 0.25,
+  "results": {
+    "real": {
+      "ctx_mode": "real",
+      "total": 1500,
+      "pool_coverage": 0.156,
+      "rerank_hit_given_pool": 0.7778,
+      "base_top1": 0.094,
+      "model_top1": 0.1213,
+      "model_top5": 0.1533,
+      "fixed": 55,
+      "broken": 14,
+      "net_gain": 41,
+      "avg_ms_per_query": 15.32
+    },
+    "empty": {
+      "ctx_mode": "empty",
+      "total": 1500,
+      "pool_coverage": 0.156,
+      "rerank_hit_given_pool": 0.6154,
+      "base_top1": 0.094,
+      "model_top1": 0.096,
+      "model_top5": 0.1407,
+      "fixed": 33,
+      "broken": 30,
+      "net_gain": 3,
+      "avg_ms_per_query": 13.92
+    },
+    "shuffled": {
+      "ctx_mode": "shuffled",
+      "total": 1500,
+      "pool_coverage": 0.156,
+      "rerank_hit_given_pool": 0.7436,
+      "base_top1": 0.094,
+      "model_top1": 0.116,
+      "model_top5": 0.1433,
+      "fixed": 42,
+      "broken": 9,
+      "net_gain": 33,
+      "avg_ms_per_query": 14.88
+    }
+  }
+}

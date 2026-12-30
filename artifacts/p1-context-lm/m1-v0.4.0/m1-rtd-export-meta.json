@@ -1,0 +1,15 @@
+{
+  "base_model": "hfl/chinese-electra-180g-small-discriminator",
+  "model": "electra-rtd-m1.int8.onnx",
+  "bytes": 14239653,
+  "mb": 13.58,
+  "sha256": "23990c3351e7c4fc7efc41330cbd32496fc0b0bb08fc92e1497b41bd7685d53b",
+  "max_len": 64,
+  "max_candidates": 24,
+  "quant_ops": [
+    "MatMul",
+    "Gemm",
+    "Gather"
+  ],
+  "per_channel": true
+}

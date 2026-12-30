@@ -1,0 +1,38 @@
+{
+  "real": {
+    "ctx_mode": "real",
+    "total": 1500,
+    "pool_coverage": 0.156,
+    "rerank_hit_given_pool": 0.8974,
+    "base_top1": 0.094,
+    "model_top1": 0.14,
+    "model_top5": 0.1547,
+    "fixed": 69,
+    "broken": 0,
+    "net_gain": 69
+  },
+  "empty": {
+    "ctx_mode": "empty",
+    "total": 1500,
+    "pool_coverage": 0.156,
+    "rerank_hit_given_pool": 0.7094,
+    "base_top1": 0.094,
+    "model_top1": 0.1107,
+    "model_top5": 0.1427,
+    "fixed": 39,
+    "broken": 14,
+    "net_gain": 25
+  },
+  "shuffled": {
+    "ctx_mode": "shuffled",
+    "total": 1500,
+    "pool_coverage": 0.156,
+    "rerank_hit_given_pool": 0.7821,
+    "base_top1": 0.094,
+    "model_top1": 0.122,
+    "model_top5": 0.1527,
+    "fixed": 46,
+    "broken": 4,
+    "net_gain": 42
+  }
+}

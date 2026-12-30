@@ -1,0 +1,33 @@
+{
+  "source": "wikimedia-wikipedia-20231101-zh",
+  "license": "CC-BY-SA-4.0",
+  "layouts": [
+    "full_pinyin",
+    "ziranma_shuangpin",
+    "t9"
+  ],
+  "dedup_rule": "document-level split before sentence segmentation; cross-split 5-gram overlap >= 0.60 dropped from train",
+  "stats": {
+    "docs_total": 1200,
+    "dedup_dropped_from_train": 15414,
+    "counts_by_split": {
+      "train": 568074,
+      "dev": 31233,
+      "blind_test": 30516
+    }
+  },
+  "files": {
+    "train.jsonl": {
+      "records": 568074,
+      "sha256": "6b3d3107b6cdc12f61ab74cb708e3097ef2126d71bae39f0d3cb040589ce4013"
+    },
+    "dev.jsonl": {
+      "records": 31233,
+      "sha256": "d9bd3e9cc40d6acfc5e09fc28b0725932aeaf6e4aea2f8ccab8168694138ee74"
+    },
+    "blind_test.jsonl": {
+      "records": 30516,
+      "sha256": "618bd166e56ab01ff665a055417fbc13c19928b541e5df68dfea9e9108ac4a46"
+    }
+  }
+}
