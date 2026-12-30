@@ -1,0 +1,12 @@
+{
+  "base_model": "hfl/chinese-electra-180g-small-discriminator",
+  "macbert_teacher": "hfl/chinese-macbert-base",
+  "model": "joint-pinyin-m2.int8.onnx",
+  "bytes": 15233529,
+  "mb": 14.53,
+  "sha256": "1d1c20b489e187f3325d7f77b766004ff0dec310752b87eee6c62ac28fd4aa1d",
+  "han_vocab_size": 7322,
+  "syllable_vocab_size": 421,
+  "max_len": 64,
+  "cpu_2thread_single_pass_ms": 8.16
+}

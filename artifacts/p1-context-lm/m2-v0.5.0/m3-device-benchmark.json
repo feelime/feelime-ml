@@ -1,0 +1,46 @@
+{
+  "device": {
+    "soc_class": "ARMv8.2-A MediaTek (Cortex-A78 + Cortex-A55, 8 cores)",
+    "os": "Android 12 (aarch64 Linux userland)",
+    "runtime": "ONNX Runtime CPUExecutionProvider"
+  },
+  "m1_electra_rtd_int8": {
+    "model": "electra-rtd-m1.int8.onnx",
+    "size_mb": 13.58,
+    "threads": 3,
+    "cold_load_ms": 116.15,
+    "delta_rss_mb": 37.77,
+    "seq_64_batches": {
+      "batch_1": {"p50_ms": 12.20, "p95_ms": 12.42},
+      "batch_8": {"p50_ms": 65.40, "p95_ms": 84.41},
+      "batch_12": {"p50_ms": 98.74, "p95_ms": 102.72},
+      "batch_24": {"p50_ms": 204.85, "p95_ms": 217.60}
+    }
+  },
+  "m2_joint_pinyin_int8": {
+    "model": "joint-pinyin-m2.int8.onnx",
+    "size_mb": 14.53,
+    "threads": {
+      "2": {
+        "cold_load_ms": 238.65,
+        "delta_rss_mb": 44.38,
+        "buckets_batch1": {
+          "seq_16": {"p50_ms": 5.44, "p95_ms": 5.70},
+          "seq_32": {"p50_ms": 8.69, "p95_ms": 9.09},
+          "seq_48": {"p50_ms": 11.69, "p95_ms": 11.78},
+          "seq_64": {"p50_ms": 14.79, "p95_ms": 14.92}
+        }
+      },
+      "3": {
+        "cold_load_ms": 259.29,
+        "delta_rss_mb": 23.00,
+        "buckets_batch1": {
+          "seq_16": {"p50_ms": 4.95, "p95_ms": 5.27},
+          "seq_32": {"p50_ms": 6.98, "p95_ms": 7.92},
+          "seq_48": {"p50_ms": 10.34, "p95_ms": 10.44},
+          "seq_64": {"p50_ms": 12.82, "p95_ms": 13.75}
+        }
+      }
+    }
+  }
+}

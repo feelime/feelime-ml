@@ -1,0 +1,12 @@
+{
+  "fp32_vs_int8_top1_char_agreement": 0.9429,
+  "checked_positions": 1226,
+  "fp32_mb": 55.05,
+  "int8_mb": 14.53,
+  "cpu_2thread_bucket_ms": {
+    "seq_16": 8.61,
+    "seq_32": 8.41,
+    "seq_48": 8.31,
+    "seq_64": 8.26
+  }
+}
