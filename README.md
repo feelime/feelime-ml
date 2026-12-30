@@ -13,7 +13,8 @@
 | 阶段 | 目录 | 任务目标 | 模型方案与端侧预算 | 端侧接入位置 |
 | :--- | :--- | :--- | :--- | :--- |
 | **P0** | `pipelines/p0-itn/` | 语音识别数字规范化（ITN 开放面精度提升） | Colab GPU 教师模型软标签蒸馏 → 原位导出 `itn-model.bin`（~30–100 KB，<0.1 ms） | `ItnClassifier.kt`（零运行时改动） |
-| **P1** | `pipelines/p1-reranker/` | 全拼 / 双拼 / T9 上下文候选重排 | Tiny Char-GPT（4.7M 参数，词表对齐默认词库）→ **INT8 ONNX 10.76 MB，CPU 平均 10.01 ms** | `CandidateReranker.kt` + `RimeTextEngine.kt` |
+| **P1** | `pipelines/p1-reranker/` | 全拼 / 双拼 / T9 轻量上下文重排（因果基线） | Tiny Char-GPT（4.7M 参数，词表对齐默认词库）→ **INT8 ONNX 10.76 MB，CPU 平均 10.01 ms** | `CandidateReranker.kt` + `RimeTextEngine.kt` |
+| **P1-v2** | `pipelines/p1-context-lm/` | 联合同音候选生成与整句排序（[Issue #1](https://github.com/feelime/feelime-ml/issues/1)） | 词表裁剪单塔双头双向编码器（≤32 MiB INT8，详见 [docs/context-model-design.md](docs/context-model-design.md)） | `libfeelime` 离线回放 + 受限搜索 |
 | **P2** | `pipelines/p2-asr-corrector/` | 语音句尾同音字纠错 | 轻量中文 MLM（`hfl/minirbt-h256`）→ **INT8 ONNX ≤ 13 MB，<35 ms** | `AsrCorrector.kt` + `TranscriptPostProcessor.kt` |
 
 ---

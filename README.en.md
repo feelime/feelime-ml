@@ -13,7 +13,8 @@ All models are aligned with Feelime's default lexicon (`rime-frost` / `luna_piny
 | Stage | Directory | Goal | Model & On-Device Budget | Android Hook |
 | :--- | :--- | :--- | :--- | :--- |
 | **P0** | `pipelines/p0-itn/` | Spoken-number ITN (open-surface precision boost) | Colab GPU teacher soft-label distillation → in-place `itn-model.bin` (~30–100 KB, <0.1 ms) | `ItnClassifier.kt` (zero runtime changes) |
-| **P1** | `pipelines/p1-reranker/` | Full Pinyin / Shuangpin / T9 context candidate reranking | Tiny Char-GPT (4.7M params, lexicon-aligned 8,192 vocab) → **INT8 ONNX 10.76 MB, 10.01 ms CPU avg** | `CandidateReranker.kt` + `RimeTextEngine.kt` |
+| **P1** | `pipelines/p1-reranker/` | Full Pinyin / Shuangpin / T9 lightweight context reranker (causal baseline) | Tiny Char-GPT (4.7M params, lexicon-aligned 8,192 vocab) → **INT8 ONNX 10.76 MB, 10.01 ms CPU avg** | `CandidateReranker.kt` + `RimeTextEngine.kt` |
+| **P1-v2** | `pipelines/p1-context-lm/` | Joint homophone candidate generation & full-sentence reranking ([Issue #1](https://github.com/feelime/feelime-ml/issues/1)) | Vocab-pruned One-Tower Dual-Head bidirectional encoder (≤32 MiB INT8, see [docs/context-model-design.md](docs/context-model-design.md)) | `libfeelime` offline replay + constrained search |
 | **P2** | `pipelines/p2-asr-corrector/` | Final-pass ASR homophone correction | Lightweight Chinese MLM (`hfl/minirbt-h256`) → **INT8 ONNX ≤ 13 MB, <35 ms** | `AsrCorrector.kt` + `TranscriptPostProcessor.kt` |
 
 ---
