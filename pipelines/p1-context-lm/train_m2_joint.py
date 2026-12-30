@@ -90,7 +90,8 @@ class JointPinyinContextModel(nn.Module):
         self.electra = pretrained.electra
         self.rtd_head = pretrained.discriminator_predictions
         hidden = self.electra.config.hidden_size
-        self.syllable_emb = nn.Embedding(num_syls, hidden, padding_idx=0)
+        emb_dim = getattr(self.electra.config, "embedding_size", hidden)
+        self.syllable_emb = nn.Embedding(num_syls, emb_dim, padding_idx=0)
         self.dropout = nn.Dropout(dropout)
         self.nar_proj = nn.Sequential(
             nn.Linear(hidden, hidden),
@@ -457,14 +458,15 @@ def main() -> None:
         input_names=["input_ids", "attention_mask", "syllable_ids"],
         output_names=["han_logits", "rtd_logits"],
         dynamic_axes={
-            "input_ids": {0: "batch"},
-            "attention_mask": {0: "batch"},
-            "syllable_ids": {0: "batch"},
-            "han_logits": {0: "batch"},
-            "rtd_logits": {0: "batch"},
+            "input_ids": {0: "batch", 1: "seq_len"},
+            "attention_mask": {0: "batch", 1: "seq_len"},
+            "syllable_ids": {0: "batch", 1: "seq_len"},
+            "han_logits": {0: "batch", 1: "seq_len"},
+            "rtd_logits": {0: "batch", 1: "seq_len"},
         },
         opset_version=14,
         do_constant_folding=True,
+        dynamo=False,
     )
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
