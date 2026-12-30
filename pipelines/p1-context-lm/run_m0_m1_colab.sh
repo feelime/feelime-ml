@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 在 Linux / Google Colab 上一键编译 libfeelime.so、生成索引、跑通 M0 真实回放并启动 M1 路线 A 训练。
+# 在 Linux / Google Colab 上一键编译 libfeelime.so、生成索引、跑通 M0 真实回放、
+# 跑零微调 ELECTRA-small RTD 基线对照，并启动 M1 RTD 判别器微调与 Gather+MatMul INT8 导出。
 # 用法：
 #   bash pipelines/p1-context-lm/run_m0_m1_colab.sh /content/work-m0-m1
 set -euo pipefail
@@ -25,7 +26,7 @@ FPY_PATH="$FEELIME_REPO/build/native/pinyin.fpy"
 ZIRANMA_PRISM="$FEELIME_REPO/app/src/main/assets/engine-data/rime/ziranma_double_pinyin.prism.txt"
 T9_PRISM="$FEELIME_REPO/app/src/main/assets/engine-data/rime/luna_pinyin.prism.txt"
 
-echo "[2/5] Prepare independent open Chinese docs (streaming zh-wiki, non-Nova) -> M0 splits"
+echo "[2/5] Prepare independent open Chinese docs (non-Nova) -> M0 splits"
 python3 - <<PY
 import json, os
 from pathlib import Path
@@ -64,20 +65,20 @@ for SP in train dev blind_test; do
     --summary-json "$WORK_DIR/m0-replayed/${SP}-summary.json"
 done
 
-echo "[4/5] Prune Chinese pretrained encoder vocab aligned with Feelime lexicon"
-python3 pipelines/p1-context-lm/prune_vocab.py \
-  --base-model hfl/minirbt-h256 \
-  --table "$FEELIME_REPO/scripts/data/luna_pinyin.table.txt" \
-  --target-vocab 9000 \
-  --out-dir "$WORK_DIR/pruned-encoder"
+echo "[4/5] Run zero-shot ELECTRA-small RTD baseline (M1 anchor)"
+PYTHONUNBUFFERED=1 python3 pipelines/p1-context-lm/eval_electra_zeroshot.py \
+  --model hfl/chinese-electra-180g-small-discriminator \
+  --eval-jsonl "$WORK_DIR/m0-replayed/dev.jsonl" \
+  --max-candidates 24 \
+  --out-json "$WORK_DIR/m1-out/electra-zeroshot-dev.json"
 
-echo "[5/5] Train M1 Route-A Context Reranker & export INT8 ONNX"
+echo "[5/5] Fine-tune M1 ELECTRA-small RTD Reranker & export Gather+MatMul INT8 ONNX"
 PYTHONUNBUFFERED=1 python3 pipelines/p1-context-lm/train_m1_reranker.py \
-  --encoder-dir "$WORK_DIR/pruned-encoder" \
+  --base-model hfl/chinese-electra-180g-small-discriminator \
   --train-jsonl "$WORK_DIR/m0-replayed/train.jsonl" \
   --dev-jsonl "$WORK_DIR/m0-replayed/dev.jsonl" \
   --out-dir "$WORK_DIR/m1-out" \
-  --max-candidates 12 \
+  --max-candidates 24 \
   --epochs 3
 
 echo "[DONE] Outputs in $WORK_DIR/m1-out"
