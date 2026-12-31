@@ -1,0 +1,99 @@
+{
+  "edge_patch": {
+    "ln_eps_patched": 0,
+    "gelu_tanh_patched": 14
+  },
+  "cpu_int8": {
+    "file": "minirbt-mlm-m2-cpu.int8.onnx",
+    "mb": 11.66,
+    "sha256": "a76b36000d1a69ec503823f305221ad9ac0251ad953ef31f733f98d283d45c1d",
+    "erf_nodes": 0,
+    "where_nodes": 2,
+    "equal_nodes": 2,
+    "dq_nodes": 26,
+    "inputs": {
+      "input_ids": [
+        "batch",
+        "seq_len"
+      ],
+      "attention_mask": [
+        "batch",
+        "seq_len"
+      ]
+    },
+    "outputs": {
+      "han_logits": [
+        "batch",
+        "seq_len",
+        5606
+      ]
+    }
+  },
+  "webgpu_fp16": {
+    "file": "minirbt-mlm-m2-webgpu.fp16.onnx",
+    "mb": 22.68,
+    "sha256": "86d50bc9aec26b8a52b0c1386c4ded469cb9264e40ab9b4cfc00c0bb1d12ec8e",
+    "erf_nodes": 0,
+    "where_nodes": 2,
+    "equal_nodes": 2,
+    "dq_nodes": 0,
+    "inputs": {
+      "input_ids": [
+        "batch",
+        "seq_len"
+      ],
+      "attention_mask": [
+        "batch",
+        "seq_len"
+      ]
+    },
+    "outputs": {
+      "han_logits": [
+        "batch",
+        "seq_len",
+        5606
+      ]
+    }
+  },
+  "npu_static_fp32": {
+    "1x32": {
+      "file": "minirbt-mlm-m2-npu-1x32.fp32.onnx",
+      "mb": 45.06,
+      "sha256": "3d11f2c6c543f7d343cb5a1305efa1bfe13014a8f34ae2d0a1099a58395f9451",
+      "erf_nodes": 0,
+      "where_nodes": 2,
+      "equal_nodes": 2,
+      "dq_nodes": 0,
+      "inputs": {
+        "input_ids": [
+          1,
+          32
+        ],
+        "attention_mask": [
+          1,
+          32
+        ]
+      },
+      "outputs": {
+        "han_logits": [
+          1,
+          32,
+          5606
+        ]
+      }
+    }
+  },
+  "parity_check": {
+    "fp16_has_nan": false,
+    "int8_has_nan": false,
+    "fp32_vs_fp16_cos": 0.999936,
+    "fp32_vs_fp16_max_abs": 0.12857,
+    "fp32_vs_int8_cos": 0.996283,
+    "fp32_vs_int8_max_abs": 1.21997
+  },
+  "base_model": "hfl/minirbt-h256",
+  "macbert_teacher": "hfl/chinese-macbert-base",
+  "version": "v0.5.1",
+  "han_vocab_size": 5606,
+  "attention_mask_dtype": "float32"
+}

@@ -1,0 +1,84 @@
+{
+  "version": "v0.5.1",
+  "zero_shot_dev500": {
+    "ctx_mode": "real",
+    "sentences": 500,
+    "base_sent_exact": 0.426,
+    "mlm_homophone_sent_exact": 0.43,
+    "homophone_char_acc": 0.8635,
+    "err_char_fix_rate": 0.0874,
+    "ok_char_keep_rate": 0.9992,
+    "err_chars_total": 675,
+    "fixed_err_chars": 59
+  },
+  "dev": {
+    "real": {
+      "ctx_mode": "real",
+      "sentences": 1497,
+      "base_sent_exact": 0.4756,
+      "mlm_homophone_sent_exact": 0.5678,
+      "homophone_char_acc": 0.912,
+      "err_char_fix_rate": 0.4513,
+      "ok_char_keep_rate": 0.9854,
+      "err_chars_total": 1868,
+      "fixed_err_chars": 843
+    },
+    "empty": {
+      "ctx_mode": "empty",
+      "sentences": 1497,
+      "base_sent_exact": 0.4756,
+      "mlm_homophone_sent_exact": 0.4943,
+      "homophone_char_acc": 0.8893,
+      "err_char_fix_rate": 0.3191,
+      "ok_char_keep_rate": 0.9802,
+      "err_chars_total": 1868,
+      "fixed_err_chars": 596
+    },
+    "shuffled": {
+      "ctx_mode": "shuffled",
+      "sentences": 1497,
+      "base_sent_exact": 0.4756,
+      "mlm_homophone_sent_exact": 0.5291,
+      "homophone_char_acc": 0.9032,
+      "err_char_fix_rate": 0.4031,
+      "ok_char_keep_rate": 0.9829,
+      "err_chars_total": 1868,
+      "fixed_err_chars": 753
+    }
+  },
+  "blind_test": {
+    "real": {
+      "ctx_mode": "real",
+      "sentences": 1497,
+      "base_sent_exact": 0.4375,
+      "mlm_homophone_sent_exact": 0.5124,
+      "homophone_char_acc": 0.8558,
+      "err_char_fix_rate": 0.4261,
+      "ok_char_keep_rate": 0.9777,
+      "err_chars_total": 2814,
+      "fixed_err_chars": 1199
+    },
+    "empty": {
+      "ctx_mode": "empty",
+      "sentences": 1497,
+      "base_sent_exact": 0.4375,
+      "mlm_homophone_sent_exact": 0.4302,
+      "homophone_char_acc": 0.8201,
+      "err_char_fix_rate": 0.2804,
+      "ok_char_keep_rate": 0.9733,
+      "err_chars_total": 2814,
+      "fixed_err_chars": 789
+    },
+    "shuffled": {
+      "ctx_mode": "shuffled",
+      "sentences": 1497,
+      "base_sent_exact": 0.4375,
+      "mlm_homophone_sent_exact": 0.4816,
+      "homophone_char_acc": 0.8439,
+      "err_char_fix_rate": 0.3824,
+      "ok_char_keep_rate": 0.9749,
+      "err_chars_total": 2814,
+      "fixed_err_chars": 1076
+    }
+  }
+}

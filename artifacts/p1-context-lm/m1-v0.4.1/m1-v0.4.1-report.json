@@ -1,0 +1,44 @@
+{
+  "version": "v0.4.1",
+  "base_model": "hfl/chinese-electra-180g-small-discriminator",
+  "corpus": "M0 v2 multi-source Simplified Chinese (OpenCC t2s + residual trad filter, dev pool_coverage=0.7827)",
+  "changes": [
+    "Removed sigmoid saturation in fusion head; uses raw RTD logit sum/mean/max",
+    "Replaced batch-dependent f_std with stable clipped freq diff: clip(freq - f_max, -20.0, 0.0) / 10.0",
+    "Exported dynamic [batch, seq_len] for CPU INT8 and WebGPU FP16 with LayerNorm.eps>=1e-5, GELU(tanh), float32 attention_mask"
+  ],
+  "dev_real_best": {
+    "total": 1500,
+    "pool_coverage": 0.7827,
+    "base_top1": 0.466,
+    "model_top1": 0.7033,
+    "model_top5": 0.778,
+    "rerank_hit_given_pool": 0.8986,
+    "fixed": 397,
+    "broken": 41,
+    "net_gain": 356
+  },
+  "diagnostic_gate": {
+    "cpu_int8_passed": "6/6",
+    "webgpu_fp16_passed": "6/6",
+    "webgpu_fp16_has_nan": false,
+    "cases": [
+      {"name": "tichu_yiyi", "gold": "异议", "pred": "异议", "scores": {"异议": 7.145, "意义": 4.995}},
+      {"name": "rensheng_yiyi", "gold": "意义", "pred": "意义", "scores": {"意义": 6.358, "异议": -1.441}},
+      {"name": "huibao_jinzhan", "gold": "汇报进展", "pred": "汇报进展", "scores": {"汇报进展": 7.412, "回报进展": 0.38}},
+      {"name": "touzi_huibao", "gold": "投资回报", "pred": "投资回报", "scores": {"投资回报": 9.424, "投资汇报": 2.439}},
+      {"name": "kaihui_huibao", "gold": "汇报进展", "pred": "汇报进展", "scores": {"汇报进展": 8.848, "回报进展": 1.118}},
+      {"name": "xiangmu_yiyi", "gold": "意义", "pred": "意义", "scores": {"意义": 10.951, "异议": 3.539}}
+    ]
+  },
+  "artifacts": {
+    "cpu_int8": {"file": "electra-rtd-m1-cpu.int8.onnx", "mb": 12.50, "sha256": "98c9442df48432a54ea105a71c26fdb3f91e2731d282f506566a5c7949c87dbf"},
+    "webgpu_fp16": {"file": "electra-rtd-m1-webgpu.fp16.onnx", "mb": 23.93, "sha256": "810c016f7a2f5658833267b39fcef2409bf4ff69ade8adf9109660e03082b334"}
+  },
+  "arm64_a78_t3_latency_ms": {
+    "12x16": {"p50": 34.82, "p95": 35.16},
+    "12x32": {"p50": 59.60, "p95": 60.13},
+    "24x32": {"p50": 133.83, "p95": 138.06},
+    "12x64": {"p50": 140.80, "p95": 144.10}
+  }
+}

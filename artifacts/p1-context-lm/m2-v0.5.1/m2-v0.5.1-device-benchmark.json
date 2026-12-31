@@ -1,0 +1,11 @@
+{
+  "device": "ARMv8.2-A MediaTek (Cortex-A78 + Cortex-A55, 8 cores), ORT CPUExecutionProvider, 3 threads",
+  "model": "minirbt-mlm-m2-cpu.int8.onnx",
+  "size_mb": 11.66,
+  "buckets_batch1_ms": {
+    "1x16": {"p50": 3.02, "p95": 3.29},
+    "1x32": {"p50": 4.83, "p95": 4.92},
+    "1x48": {"p50": 6.59, "p95": 6.73},
+    "1x64": {"p50": 8.66, "p95": 8.78}
+  }
+}
