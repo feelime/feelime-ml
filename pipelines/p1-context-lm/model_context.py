@@ -1,34 +1,47 @@
 # -*- coding: utf-8 -*-
-"""M1 / M2 单塔双向共享编码器 + 双轻量头（One-Tower Dual-Head）。
+"""M1 / M2 端侧友好模型定义（CPU INT8 + WebGPU FP16 + QNN HTP NPU 全兼容）。
 
-根据 Issue #1 实测反馈升级：
-1. Route A (`ElectraRtdReranker`)：
-   直接继承 `hfl/chinese-electra-180g-small-discriminator`（`ElectraForPreTraining`）的
-   逐字被替换检测（RTD）信号，对候选区间内每个字的异常概率做 `sum / mean / max` 聚合，
-   并与 `libfeelime` 的词频分、拼写代价轻量融合——保留原输入词表 ID，配合 `MatMul + Gather`
-   动态 INT8 量化后仅 ~14 MiB。
-2. Route B (`PinyinAwareContextModel`)：
-   在共享双向编码器上叠加 `syllable_emb` 与单次前向非自回归（NAR）字预测头，
-   输出投影仅裁剪到常用汉字子集（默认 ~7,322 汉字，保留原输入词表 ID），供 `libfeelime`
-   在合法同音字掩码内做受限束搜索，同时共用逐字 RTD 判别头复核。
+根据 Issue #1 端侧复测反馈升级（v0.4.1 / v0.5.1）：
+1. M1 (`ElectraRtdReranker`)：
+   - 保留 `hfl/chinese-electra-180g-small-discriminator` 原 21,128 词表 ID；
+   - 融合层直接吃**未压扁的原始 RTD logit 统计量**（`-rtd_sum, -rtd_mean, -rtd_max`），
+     彻底去掉 `sigmoid` 饱和导致的短词区分度塌缩；
+   - 输入 `attention_mask` 为 `float32`，图内使用纯浮点 `(1.0 - mask)[:, None, None, :] * -10000.0`
+     直接送入 `electra.encoder`，零 `Equal / Where` 节点；
+   - 初始化即修补 `LayerNorm.eps >= 1e-5` 且 `GELU(approximate="tanh")`，零 `Erf` 节点。
+2. M2 (`MiniRbtMaskedScorer`)：
+   - 基于预训练中文小 MLM 底座（如 `hfl/minirbt-h256`）裁剪 MLM 输出投影至 7,322 简体汉字，
+     零从头初始化大分类头，彻底不与 M1 RTD 互伤；
+   - 仅看 `init_text + 上下文`（不依赖端侧不可用的标准答案 `syllable_ids`），为 `libfeelime fe_masked`
+     提供 15 MiB 级逐字打分，替代 104 MiB MacBERT。
 """
 from __future__ import annotations
 
+from typing import Sequence
+
 import torch
 import torch.nn as nn
-from transformers import AutoModel, ElectraForPreTraining
+from transformers import AutoModelForMaskedLM, ElectraForPreTraining
+
+from export_3backend import patch_model_for_edge
 
 
 class ElectraRtdReranker(nn.Module):
-    """M1 路线 A：基于 ELECTRA 逐字 RTD 信号的轻量候选判别器。"""
+    """M1 v0.4.1：原始 RTD logit + 稳定词频差 + 纯浮点掩码（三端导出友好）。"""
 
     def __init__(self, base_model: str = "hfl/chinese-electra-180g-small-discriminator"):
         super().__init__()
-        self.electra = ElectraForPreTraining.from_pretrained(base_model)
-        # 5 维融合特征：[-rtd_sum, -rtd_mean, -rtd_max, norm_freq_score, spell_cost]
+        pretrained = ElectraForPreTraining.from_pretrained(base_model)
+        self.electra = pretrained.electra
+        self.rtd_dense = pretrained.discriminator_predictions.dense
+        self.rtd_act = nn.GELU(approximate="tanh")
+        self.rtd_proj = pretrained.discriminator_predictions.dense_prediction
+        patch_model_for_edge(self)
+
+        # 5 维融合特征：[-rtd_sum, -rtd_mean, -rtd_max, clipped_freq_diff, spell_cost]
         self.fuse = nn.Linear(5, 1)
         with torch.no_grad():
-            self.fuse.weight.copy_(torch.tensor([[0.6, 0.2, 0.6, 0.25, -0.5]]))
+            self.fuse.weight.copy_(torch.tensor([[0.15, 0.35, 0.50, 0.30, -0.50]]))
             self.fuse.bias.zero_()
 
     def forward(
@@ -41,71 +54,75 @@ class ElectraRtdReranker(nn.Module):
         """
         Args:
             input_ids:      [B, T] int64（原输入词表 ID，不重排）
-            attention_mask: [B, T] int64
+            attention_mask: [B, T] float32（1.0 为有效 token，0.0 为 PAD）
             cand_mask:      [B, T] float32（仅候选字位置为 1.0，其余 0.0）
-            prior_feats:    [B, 2] float32 -> (norm_freq_score, spell_cost)
+            prior_feats:    [B, 2] float32 -> (clipped_freq_diff, spell_cost)
         Returns:
             scores:         [B] float32
         """
-        rtd_logits = self.electra(input_ids=input_ids, attention_mask=attention_mask).logits  # [B, T]
-        rtd_probs = torch.sigmoid(rtd_logits)
-        masked = rtd_probs * cand_mask
+        emb = self.electra.embeddings(input_ids=input_ids)
+        if hasattr(self.electra, "embeddings_project"):
+            emb = self.electra.embeddings_project(emb)
+
+        # 纯浮点 attention bias，避免 HF 内部生成 Equal / Where / finfo.min(-3.4e38)
+        ext_mask = (1.0 - attention_mask).unsqueeze(1).unsqueeze(2) * -10000.0
+        hidden = self.electra.encoder(emb, attention_mask=ext_mask).last_hidden_state
+        rtd_logits = self.rtd_proj(self.rtd_act(self.rtd_dense(hidden))).squeeze(-1)  # [B, T]
+
         cand_len = cand_mask.sum(dim=-1).clamp_min(1.0)
-        rtd_sum = masked.sum(dim=-1)
+        rtd_sum = (rtd_logits * cand_mask).sum(dim=-1)
         rtd_mean = rtd_sum / cand_len
-        rtd_max = masked.max(dim=-1).values
+        # 非候选位用 -100.0 掩蔽后取 max（纯浮点，零 Where 算子）
+        rtd_max = (rtd_logits * cand_mask + (1.0 - cand_mask) * -100.0).max(dim=-1).values
 
         feats = torch.stack([-rtd_sum, -rtd_mean, -rtd_max], dim=-1)  # [B, 3]
         full = torch.cat([feats, prior_feats], dim=-1)  # [B, 5]
         return self.fuse(full).squeeze(-1)
 
 
-class PinyinAwareContextModel(nn.Module):
-    """M2 路线 B：保留原输入词表 ID + 仅裁输出投影至常用汉字子集的单塔双头模型。"""
+class MiniRbtMaskedScorer(nn.Module):
+    """M2 v0.5.1：基于预训练小 MLM（MiniRBT-h256）裁剪至 7,322 简体汉字的逐字打分器。
 
-    def __init__(
-        self,
-        encoder_name: str,
-        output_han_size: int = 7322,
-        num_syllables: int = 440,
-        dropout: float = 0.1,
-    ):
+    - 输入仅需 `[CLS] left + init_text + right [SEP]`（无需标准答案 syllable_ids）
+    - 保留原输入词表 ID（21,128），仅将输出线性层裁剪为 7,322 简体汉字
+    - 纯浮点 attention_mask + LayerNorm.eps>=1e-5 + GELU(tanh)，三端导出零 Erf/Where
+    """
+
+    def __init__(self, base_model: str, han_token_ids: Sequence[int]):
         super().__init__()
-        self.encoder = AutoModel.from_pretrained(encoder_name)
-        hidden = self.encoder.config.hidden_size
-        self.syllable_emb = nn.Embedding(num_syllables, hidden, padding_idx=0)
-        self.dropout = nn.Dropout(dropout)
+        mlm = AutoModelForMaskedLM.from_pretrained(base_model)
+        self.bert = mlm.bert
+        self.transform = mlm.cls.predictions.transform
 
-        # Head 1: 单次前向 NAR 受限汉字预测头（仅投影到 ~7,322 汉字，不膨胀体积）
-        self.char_proj = nn.Sequential(
-            nn.Linear(hidden, hidden),
-            nn.GELU(),
-            nn.LayerNorm(hidden),
-        )
-        self.char_head = nn.Linear(hidden, output_han_size)
+        # 从预训练 MLM decoder 直接切片出 7,322 简体汉字权重与偏置（开局即高准确率）
+        old_dec = mlm.cls.predictions.decoder
+        idx = torch.tensor(list(han_token_ids), dtype=torch.long)
+        hidden = old_dec.in_features
+        self.han_head = nn.Linear(hidden, len(han_token_ids))
+        with torch.no_grad():
+            self.han_head.weight.copy_(old_dec.weight.index_select(0, idx))
+            if old_dec.bias is not None:
+                self.han_head.bias.copy_(old_dec.bias.index_select(0, idx))
+            elif hasattr(mlm.cls.predictions, "bias") and mlm.cls.predictions.bias is not None:
+                self.han_head.bias.copy_(mlm.cls.predictions.bias.index_select(0, idx))
+            else:
+                self.han_head.bias.zero_()
 
-        # Head 2: 逐字 RTD 异常检测头（供整句复核与低置信门控）
-        self.rtd_head = nn.Sequential(
-            nn.Linear(hidden, hidden),
-            nn.GELU(),
-            nn.Linear(hidden, 1),
-        )
+        patch_model_for_edge(self)
 
     def forward(
         self,
         input_ids: torch.Tensor,
         attention_mask: torch.Tensor,
-        syllable_ids: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+    ) -> torch.Tensor:
         """
+        Args:
+            input_ids:      [B, T] int64
+            attention_mask: [B, T] float32
         Returns:
-            han_logits: [B, T, output_han_size] 供 libfeelime 在合法同音字掩码下束搜索
-            rtd_logits: [B, T] 逐字异常分（越大越疑似错字）
+            han_logits:     [B, T, num_han] float32
         """
-        tok_emb = self.encoder.embeddings.word_embeddings(input_ids)
-        syl_emb = self.syllable_emb(syllable_ids)
-        out = self.encoder(inputs_embeds=tok_emb + syl_emb, attention_mask=attention_mask)
-        h = self.dropout(out.last_hidden_state)
-        han_logits = self.char_head(self.char_proj(h))
-        rtd_logits = self.rtd_head(h).squeeze(-1)
-        return han_logits, rtd_logits
+        emb = self.bert.embeddings(input_ids=input_ids)
+        ext_mask = (1.0 - attention_mask).unsqueeze(1).unsqueeze(2) * -10000.0
+        hidden = self.bert.encoder(emb, attention_mask=ext_mask).last_hidden_state
+        return self.han_head(self.transform(hidden))

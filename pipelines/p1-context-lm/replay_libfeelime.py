@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from opencc_t2s import OpenCCT2S
 from replay_schema import (
     ReplayCandidate,
     ReplayRecord,
@@ -58,7 +59,9 @@ class LibFeelimeEngine:
         fpy_path: Path,
         ziranma_prism: Optional[Path] = None,
         t9_prism: Optional[Path] = None,
+        opencc_dir: Optional[Path] = None,
     ):
+        self.t2s = OpenCCT2S(opencc_dir)
         self.lib = ctypes.CDLL(str(lib_path))
         self.lib.fe_validate.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
         self.lib.fe_validate.restype = ctypes.c_int
@@ -119,6 +122,8 @@ class LibFeelimeEngine:
                 if full_consume_only and item.consumed != len(kb):
                     continue
                 text = ctypes.string_at(item.text, item.bytes).decode("utf-8", errors="ignore")
+                if self.t2s.active:
+                    text = self.t2s.convert(text)
                 key = (int(item.consumed), text)
                 if key in seen:
                     continue
@@ -211,6 +216,7 @@ def main() -> None:
     ap.add_argument("--fpy", type=Path, required=True, help="pinyin.fpy index")
     ap.add_argument("--ziranma-prism", type=Path, default=None)
     ap.add_argument("--t9-prism", type=Path, default=None)
+    ap.add_argument("--opencc-dir", type=Path, default=None, help="Feelime rime/opencc 目录，对齐端侧 SimplifiedDecoder")
     ap.add_argument("--in-jsonl", type=Path, required=True)
     ap.add_argument("--out-jsonl", type=Path, required=True)
     ap.add_argument("--max-candidates", type=int, default=24)
@@ -218,7 +224,7 @@ def main() -> None:
     ap.add_argument("--summary-json", type=Path, default=None)
     args = ap.parse_args()
 
-    engine = LibFeelimeEngine(args.lib, args.fpy, args.ziranma_prism, args.t9_prism)
+    engine = LibFeelimeEngine(args.lib, args.fpy, args.ziranma_prism, args.t9_prism, opencc_dir=args.opencc_dir)
     try:
         summary = replay_file(
             engine,
